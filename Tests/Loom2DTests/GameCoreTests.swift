@@ -440,6 +440,55 @@ final class GameCoreTests: XCTestCase {
         XCTAssertEqual(view.runtime.value(of: "events"), .list([.string("run-start"), .string("step")]))
     }
 
+    func testPlayDoesNotRepeatFirstFrameEvent() throws {
+        let (view, physics) = try view(GameCoreTests.art + "\n" + """
+        import p2d
+        state events = []
+        on spriteEvent(name, id, clip) { events.append(name) }
+        on tap(x, y) {
+            p2d.play("s", "run")
+            p2d.play("s", "run", false)
+        }
+        Physics(bounds: false) {
+            Sprite("hero", clip: "idle").id("s")
+        }.frame(width: 100, height: 100)
+        """)
+
+        _ = view.handle("tap", [.int(5), .int(5)])
+        physics.tick(0)
+        XCTAssertEqual(view.runtime.value(of: "events"), .list([.string("run-start")]))
+
+        physics.perform("p2d.play", [.string("s"), .string("run"), .bool(true)])
+        physics.tick(0)
+        XCTAssertEqual(view.runtime.value(of: "events"), .list([.string("run-start"), .string("run-start")]))
+
+        physics.perform("p2d.play", [.string("s"), .string("idle")])
+        physics.perform("p2d.play", [.string("s"), .string("run")])
+        physics.tick(0)
+        XCTAssertEqual(view.runtime.value(of: "events"), .list([.string("run-start"), .string("run-start"), .string("run-start")]))
+    }
+
+    func testPlayStartsImplicitClipOnce() throws {
+        let (view, physics) = try view(GameCoreTests.art + "\n" + """
+        import p2d
+        spritesheet pulse(image: "heroArt", frame: 8, clips: ["beat": ["frames": [0], "fps": 0, "events": ["0": "beat"]]])
+        state events = []
+        on spriteEvent(name, id, clip) { events.append(name) }
+        Physics(bounds: false) {
+            Sprite("pulse").id("s")
+        }.frame(width: 100, height: 100)
+        """)
+
+        XCTAssertEqual(view.runtime.value(of: "events"), .list([]))
+        physics.perform("p2d.play", [.string("s"), .string("beat")])
+        physics.tick(0)
+        XCTAssertEqual(view.runtime.value(of: "events"), .list([.string("beat")]))
+
+        physics.perform("p2d.play", [.string("s"), .string("beat")])
+        physics.tick(0)
+        XCTAssertEqual(view.runtime.value(of: "events"), .list([.string("beat")]))
+    }
+
     func testPlatformerActionsKeepTheirTargetsAfterRemovingAndAddingControllers() throws {
         let (view, physics) = try view("""
         import p2d
