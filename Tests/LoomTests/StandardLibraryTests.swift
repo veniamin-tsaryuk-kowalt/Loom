@@ -23,6 +23,29 @@ final class StandardLibraryTests: XCTestCase {
         return runtime.value(of: "out") ?? .null
     }
 
+    func testMotionEaseMatchesAnimationNearFlatTangents() throws {
+        let t = 1.0 / 256
+        let inverse = 1 - t
+        let midpoint = 0.5 + 1.0 / 512
+        let cases: [(progress: String, curve: String, expected: Double)] = [
+            ("0.000000059604644775390625", "[0, 1, 0, 1]", 1 - inverse * inverse * inverse),
+            ("0.999999940395355224609375", "[1, 0, 1, 0]", inverse * inverse * inverse),
+            ("0.5000000298023223876953125", "[1, 0, 0, 1]", midpoint * midpoint * (3 - 2 * midpoint)),
+            ("-0.25", "\"easeInOut\"", 0),
+            ("1.25", "\"easeInOut\"", 1),
+            ("0.3", "\"linear\"", 0.3),
+            ("0.5", "\"easeInOut\"", 0.5),
+            ("0.5", "[0.25, 2, 0.75, 2]", 1.625),
+            ("0.5", "[0.25, -2, 0.75, -2]", -1.375),
+        ]
+
+        for (progress, curve, expected) in cases {
+            let expression = "motion.ease(\(progress), \(curve))"
+            let value = try XCTUnwrap(eval(expression, functions: "import motion").asDouble)
+            XCTAssertEqual(value, expected, accuracy: 1e-8, expression)
+        }
+    }
+
     func testNestedColorBlendsRemainUsableAsColors() throws {
         let nested = try eval("mixColors(mixColors(.background, .text, 0.25), mixColors(.accent, .text, 0.5, \"hsb\"), 0.75)")
         let expected = ColorRef.mixColors(.mixColors(.token("background"), .token("text"), 0.25), .mixHSB(.token("accent"), .token("text"), 0.5), 0.75)
