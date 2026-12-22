@@ -22,7 +22,7 @@ Tests, mock files, scenarios, the element tree and headless screenshots: every c
 `loomc new screen screens/my.screen` writes three files into `screens/`:
 
 - `my.screen.loom`: the screen.
-- `my.screen.test.loom`: its tests; `loomc test my.screen.loom` (or a folder) runs them, `--filter text` only those whose name contains the text.
+- `my.screen.test.loom`: its tests; `loomc test screens/my.screen.loom` (or a folder) runs them, `--filter text` only those whose name contains the text.
 - `my.screen.mock.json` (or `my.screen.mock.loom`): its state, viewport and scenarios for tests and shots.
 
 For this screen:
@@ -136,7 +136,7 @@ chat.test.loom:12 sends: expectation failed: element("m-1000").frame.y == 580: e
 
 For `a && b` it reports the first false part, for `!x` the value of `x`. Reading a field of an element that does not exist fails with `no element has id …`. A failed `tap` says why: no such id, hidden, outside the viewport (with its frame), clipped, not tappable, or how many elements share the id; `element(id)` and commands use the first match that has a size.
 
-`loomc tree my.screen.loom [--scenario name]` prints every element after the scenario's actions: kind, id, frame in viewport points and text, indented by depth, and `tappable` when a tap reaches it. `--json` prints records; the `loom_render` agent tool returns the same tree.
+`loomc tree screens/my.screen.loom [--scenario name]` prints every element after the scenario's actions: kind, id, frame in viewport points and text, indented by depth, and `tappable` when a tap reaches it. `--json` prints records; the `loom_render` agent tool returns the same tree.
 
 ```text
 vstack #root (0, 0, 400×640)
@@ -201,7 +201,7 @@ A Debug host with live reload can serve the same `"libraries"` mocks to a runnin
 
 ## Screenshots
 
-`loomc shot my.screen.loom [--scenario name] [--dark] [--rtl] out.png` renders at 2×; `--rtl` lays the scenario out right to left. `loomc shot my.screen.loom --all shots/ [--rtl]` renders the default and every scenario in the light and dark themes (a scenario that sets `theme` once) as `my.screen-<scenario>[-dark][-rtl].png`, so every picture comes from the same sources.
+`loomc shot screens/my.screen.loom [--scenario name] [--dark] [--rtl] out.png` renders at 2×; `--rtl` lays the scenario out right to left. `loomc shot screens/my.screen.loom --all shots/ [--rtl]` renders the default and every scenario in the light and dark themes (a scenario that sets `theme` once) as `my.screen-<scenario>[-dark][-rtl].png`, so every picture comes from the same sources.
 
 - Shots draw Loom's layers and the native controls in the order the app paints them: native views (text fields, search fields) above Loom's layers, except subtrees marked `.aboveNatives()`. A dialog over a text field needs `.aboveNatives()` in the app and in shots.
 - A `TextField` shows its text or placeholder; a `SearchField` its icon and placeholder but not its typed text. Host images and media are not drawn; glass is drawn in software.
