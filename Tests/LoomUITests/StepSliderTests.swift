@@ -313,6 +313,26 @@ final class StepSliderTests: XCTestCase {
         XCTAssertEqual(view.accessibilityInfo(for: e, prefix: "").label, "Text size")
     }
 
+    func testVoiceOverPrefersAnExplicitAccessibilityValue() throws {
+        let extra = #".accessibility("Retention", value: v == 1 ? "Every day" : (v == 2 ? "" : nil))"#
+        let (view, e, _) = try makeView(extra: extra)
+        let elements = (view.accessibilityChildren() ?? []).compactMap { $0 as? LoomAccessibilityElement }
+        let slider = try XCTUnwrap(elements.first { $0.element === e })
+
+        XCTAssertEqual(e.style.accessibilityValue, .string("Every day"))
+        XCTAssertEqual(slider.accessibilityValue() as? String, "Every day")
+
+        XCTAssertTrue(slider.accessibilityPerformIncrement())
+        view.updateNow()
+        XCTAssertEqual(e.style.accessibilityValue, .string(""))
+        XCTAssertEqual(slider.accessibilityValue() as? String, "")
+
+        XCTAssertTrue(slider.accessibilityPerformIncrement())
+        view.updateNow()
+        XCTAssertEqual(e.style.accessibilityValue, .null)
+        XCTAssertEqual(slider.accessibilityValue() as? String, "Never")
+    }
+
     func testArrowKeysStepAFocusedSlider() throws {
         let (view, e, _) = try makeView(value: 1)
         view.focus(e)
