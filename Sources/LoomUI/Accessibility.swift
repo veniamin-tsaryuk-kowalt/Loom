@@ -440,7 +440,9 @@ extension LoomView {
             let options = LoomStepOption.read(e.style.steps).options
             let index = (e.renderObject as? StepSliderLayer)?.current ?? LoomStepSliderGeometry.index(of: e.style.value, count: options.count)
             let label = explicitLabel.isEmpty ? [options.first?.label, options.last?.label].compactMap { $0 }.joined(separator: " \u{2013} ") : explicitLabel
-            return LoomAccessibilityInfo(role: role, label: label, value: options.indices.contains(index) ? options[index].label : nil, help: explicitHelp, enabled: enabled)
+            let explicitValue = e.style.accessibilityValue
+            let value: String? = explicitValue != .null ? explicitValue.text : (options.indices.contains(index) ? options[index].label : nil)
+            return LoomAccessibilityInfo(role: role, label: label, value: value, help: explicitHelp, enabled: enabled)
         case .textField, .searchField:
             return LoomAccessibilityInfo(role: role, label: explicitLabel.isEmpty ? e.style.placeholder : explicitLabel, value: e.style.secure ? nil : e.style.text, help: explicitHelp, enabled: enabled)
         case .tokenField:
