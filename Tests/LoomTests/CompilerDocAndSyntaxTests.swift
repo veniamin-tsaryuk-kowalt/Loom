@@ -25,6 +25,33 @@ final class CompilerDocAndSyntaxTests: XCTestCase {
         }
     }
 
+    func testTiledConvexCollidersClipToTheirTile() throws {
+        let source = #"""
+        tilemap level(tiled: """
+        {"width":4,"height":1,"tilewidth":16,"tileheight":16,
+         "tilesets":[{"firstgid":1,"image":"tiles.png","imagewidth":64,"imageheight":16,"columns":4,"tilecount":4,"tiles":[
+           {"id":0,"objectgroup":{"objects":[{"polygon":[{"x":-8,"y":0},{"x":8,"y":0},{"x":8,"y":16}]}]}},
+           {"id":1,"properties":[{"name":"preserveConcavity","type":"bool","value":false}],"objectgroup":{"objects":[{"polygon":[{"x":-8,"y":4},{"x":4,"y":-8},{"x":-8,"y":-8}]}]}},
+           {"id":2,"objectgroup":{"objects":[{"polygon":[{"x":-8,"y":0},{"x":0,"y":0},{"x":0,"y":8}]}]}},
+           {"id":3,"objectgroup":{"objects":[{"polygon":[{"x":-8,"y":-8},{"x":24,"y":-8},{"x":24,"y":24},{"x":-8,"y":24}]}]}}
+         ]}],
+         "layers":[{"type":"tilelayer","data":[1,2,3,4]}]}
+        """)
+        Tilemap("level")
+        """#
+        let document = try LoomCompiler.compile(source)
+        let prop = try XCTUnwrap(document.nodes.flatMap(\.props).first { $0.key == .game })
+        guard case let .constant(.record(game)) = prop.value else { return XCTFail("expected tilemap") }
+        let map = try XCTUnwrap(LoomGameValues.tilemap(game["map"])).map
+        let clipped = try XCTUnwrap(map.info(for: 1)?.shapes.first)
+        XCTAssertEqual(clipped.points, [SIMD2(0, 0), SIMD2(0.5, 0), SIMD2(0.5, 1), SIMD2(0, 0.5)])
+        XCTAssertEqual(map.collision(1, 0), .none)
+        XCTAssertEqual(map.collision(2, 0), .none)
+        let enclosure = try XCTUnwrap(map.info(for: 4)?.shapes.first)
+        XCTAssertEqual(enclosure.points, [SIMD2(0, 0), SIMD2(1, 0), SIMD2(1, 1), SIMD2(0, 1)])
+        XCTAssertEqual(map.colliders().polygons.count, 2)
+    }
+
     func testIntegerValuesAndLocationsAcrossLexerStorageModes() throws {
         let input = "0, 007, 999999999999999, 1000000000000000, 9007199254740993, 1_024, 12.5, 05%, 7%3"
         let values: [Value] = [
