@@ -32,6 +32,7 @@ final class LoomGame2D {
         var sheet: LoomSpriteSheet
         var atlas: String
         var animator: LoomSpriteAnimator
+        var initialStartPending = true
         var clip: String?
         var flip: Bool?
         var playing: Bool
@@ -450,6 +451,7 @@ extension LoomPhysicsPlugin {
             s.clip = clip
             if let clip, let k = s.sheet.clipIndex(clip) {
                 s.animator.play(k)
+                s.initialStartPending = false
                 var fired: [(Int, String)] = []
                 s.animator.start(s.sheet) { fired.append(($0, $1)) }
                 for (c, n) in fired { queueSpriteEvent(s, c, n) }
@@ -501,6 +503,7 @@ extension LoomPhysicsPlugin {
                     let current = s.sheet.clips.indices.contains(s.animator.clip) ? s.sheet.clips[s.animator.clip] : nil
                     if current?.loop != false || s.animator.finished {
                         s.animator.play(k)
+                        s.initialStartPending = false
                         let sprite = s
                         s.animator.start(s.sheet) { clip, name in queueSpriteEvent(sprite, clip, name) }
                     }
@@ -508,16 +511,21 @@ extension LoomPhysicsPlugin {
             }
             guard s.playing else {
                 game.sprites[i].animator = s.animator
+                game.sprites[i].initialStartPending = s.initialStartPending
                 continue
             }
             let sprite = s
             var animator = s.animator
-            animator.advance(h, sheet: sprite.sheet, event: { clip, name in self.queueSpriteEvent(sprite, clip, name) }, ended: { clip in
+            animator.advance(h, sheet: sprite.sheet, event: { clip, name in
+                s.initialStartPending = false
+                self.queueSpriteEvent(sprite, clip, name)
+            }, ended: { clip in
                 if self.handlers.contains("spriteEnd"), self.game.notes.count < LoomPhysicsPlugin.maxEventsPerFrame {
                     self.game.notes.append(("spriteEnd", [.string(sprite.element.style.id), .string(sprite.sheet.clips[clip].name)]))
                 }
             })
             game.sprites[i].animator = animator
+            game.sprites[i].initialStartPending = s.initialStartPending && !animator.finished && animator.index == 0 && animator.time == 0
         }
     }
 
@@ -1028,9 +1036,13 @@ extension LoomPhysicsPlugin {
             guard let id = args.first?.asString, let clip = args.count > 1 ? args[1].asString : nil else { return true }
             for i in game.sprites.indices where game.sprites[i].element.style.id == id {
                 guard let k = game.sprites[i].sheet.clipIndex(clip) else { continue }
-                game.sprites[i].animator.play(k, restart: args.count > 2 && args[2].isTruthy)
-                let sprite = game.sprites[i]
-                game.sprites[i].animator.start(sprite.sheet) { c, n in self.queueSpriteEvent(sprite, c, n) }
+                let restart = args.count > 2 && args[2].isTruthy
+                if restart || k != game.sprites[i].animator.clip || game.sprites[i].initialStartPending {
+                    game.sprites[i].initialStartPending = false
+                    game.sprites[i].animator.play(k, restart: restart)
+                    let sprite = game.sprites[i]
+                    game.sprites[i].animator.start(sprite.sheet) { c, n in self.queueSpriteEvent(sprite, c, n) }
+                }
                 drawSprite(i)
             }
         case "p2d.cameraShake":
