@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(QuartzCore)
+import QuartzCore
+#else
+import Dispatch
+#endif
 import XCTest
 @testable import LoomCompiler
 @testable import LoomCore
@@ -60,6 +65,25 @@ final class StandardLibraryTests: XCTestCase {
             let value = try sample(expression)
             XCTAssertEqual(value, expected, accuracy: 1e-8, expression)
         }
+    }
+
+    func testMediaTimeUsesAnimationUptimeSeconds() throws {
+        let document = try LoomCompiler.compile("import time\nstate sample = nil\non run { sample = time.media() }\nText(\"\")", trust: .app)
+        let runtime = LoomRuntime(document: document, libraries: .standard, trust: .app)
+        func referenceSeconds() -> Double {
+            #if canImport(QuartzCore)
+            return CACurrentMediaTime()
+            #else
+            return Double(DispatchTime.now().uptimeNanoseconds) / 1_000_000_000
+            #endif
+        }
+
+        let before = referenceSeconds()
+        XCTAssertTrue(runtime.handle("run", []))
+        let after = referenceSeconds()
+        let sample = try XCTUnwrap(runtime.value(of: "sample")?.asDouble)
+        XCTAssertGreaterThanOrEqual(sample, before)
+        XCTAssertLessThanOrEqual(sample, after)
     }
 
     func testNestedColorBlendsRemainUsableAsColors() throws {
