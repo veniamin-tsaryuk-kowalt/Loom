@@ -59,6 +59,46 @@ class SyncFixturesTests(unittest.TestCase):
                 file.write_text(source, encoding="utf-8")
             self.assertEqual(closure(root, {"sample": "screens"}), files)
 
+    def test_import_comments_do_not_become_fixture_dependencies(self):
+        files = {
+            "sample.loom": (
+                'import theme // example: "./not-imported.loom"\n'
+                'import /* noted "./old.loom" */ parts /* changed */ from "./actual.loom"\n'
+                'import "./other.loom" // "./ignored.loom"\n'
+                'import cafe\u0301 from "./named.loom"\n'
+                'let guide = "use \\"import\\" and // before a path"\n'
+                'Text(parts.title)'
+            ),
+            "actual.loom": 'let title = "Ready"',
+            "other.loom": 'let suffix = "!"',
+            "named.loom": 'let name = "Test"',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            for name, source in files.items():
+                (root / name).write_text(source, encoding="utf-8")
+            self.assertEqual(closure(root, {"sample": "."}), files)
+
+    def test_separators_and_quoted_examples_keep_only_real_imports(self):
+        source = "\n".join([
+            'import theme; import a from "./semicolon.loom"; import "./last.loom"',
+            'import b\u00a0from\u00a0"./nbsp.loom"; import c\ffrom "./ff.loom"',
+            'import \u00a0"./space.loom"',
+            'import theme; Text("./not-a-module.loom")',
+            'import d;from "./before-from.loom"; import e from;"./after-from.loom"',
+            '/*', 'import "./disabled.loom"', '*/',
+            'let example = """', 'import "./in-guide.loom"', '"""',
+            r'let value = "text \(lookup("/*")) ; import \"./in-string.loom\""',
+            'import "./after-string.loom"',
+        ])
+        names = ["semicolon", "last", "nbsp", "ff", "space", "before-from", "after-from", "after-string"]
+        files = {"sample.loom": source, **{name + ".loom": 'let x = 1' for name in names}}
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            for name, content in files.items():
+                (root / name).write_text(content, encoding="utf-8")
+            self.assertEqual(closure(root, {"sample": "."}), files)
+
     def test_imports_cannot_leave_the_screen_directory(self) -> None:
         source = 'import "../outside/item.loom"\nimport "./outside/.."'
         with tempfile.TemporaryDirectory() as folder:

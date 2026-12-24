@@ -133,6 +133,48 @@ def peer_preview(text):
     return json.dumps(mock, ensure_ascii=False, indent=1) + "\n"
 
 
+def relative_imports(text):
+    ignored = r'//[^\r\n]*|/\*.*?(?:\*/|\Z)|""".*?(?:"""|\Z)'
+    token = re.compile(ignored + r'|"|[^\s;"/()]+|[^\s]', re.DOTALL)
+    inside = re.compile(ignored + r'|["()]', re.DOTALL)
+    quoted = re.compile(r'\\.|"', re.DOTALL)
+    path = re.compile(r'\.{1,2}/[^"\\:\x00-\x1f]+\.loom')
+    previous = []
+    position = 0
+    while match := token.search(text, position):
+        value = match[0]
+        position = match.end()
+        if value == ";" or value.startswith(("//", "/*")):
+            continue
+        if value == '"':
+            start = position
+            regions = [0]
+            while regions:
+                mark = (quoted if regions[-1] == 0 else inside).search(text, position)
+                if mark is None:
+                    return
+                position = mark.end()
+                if regions[-1] == 0:
+                    if mark[0] == '"':
+                        regions.pop()
+                    elif mark[0] == r'\(':
+                        regions.append(1)
+                elif mark[0] == '"':
+                    regions.append(0)
+                elif mark[0] == '(':
+                    regions[-1] += 1
+                elif mark[0] == ')':
+                    regions[-1] -= 1
+                    if not regions[-1]:
+                        regions.pop()
+            literal = text[start:position - 1]
+            direct = previous[-1:] == ["import"]
+            named = len(previous) == 3 and previous[0] == "import" and previous[2] == "from"
+            if (direct or named) and path.fullmatch(literal):
+                yield literal
+        previous = [*previous[-2:], value]
+
+
 def closure(root: pathlib.Path, screens: dict[str, str]) -> dict[str, str]:
     found: dict[str, str] = {}
     sources: dict[str, pathlib.Path] = {}
@@ -157,9 +199,7 @@ def closure(root: pathlib.Path, screens: dict[str, str]) -> dict[str, str]:
         text = file.read_text(encoding="utf-8")
         found[name] = text
         parent = pathlib.PurePosixPath(file.parent.relative_to(folder))
-        for value in re.findall(
-            r'^[ \t]*import[ \t]+[^"\r\n]*"(\.{1,2}/[^"\\:\x00-\x1f]+\.loom)"', text, re.MULTILINE
-        ):
+        for value in relative_imports(text):
             module = pathlib.PurePosixPath(normpath(parent / value))
             target = pathlib.PurePosixPath(normpath(path.parent / value))
             queue.append((folder, module, target))
